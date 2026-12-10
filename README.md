@@ -2,7 +2,7 @@
 
 **rpanelauto** applies an automatic time-series estimator, by default `forecast::auto.arima()`, independently to every time series of a multidimensional panel (e.g. country × sector × year), and collects the results: the fitted models, one table of the selected models, the dispersion of the selected orders across the panels, and forecasts with prediction intervals of all series. Any estimator that accepts a `ts` as its first argument can be used, e.g. `forecast::ets()` for exponential smoothing state space models or a user-defined function. The package checks the spacing of the time dimension, handles failing series, estimates in reverse time order for backcasting and can estimate the panels in parallel.
 
-Version 1.2.0 of rpanelauto corresponds to the Stata commands [`xtarimau`](https://github.com/econcz/stata-xtarimau) 1.2.0 (with `arimaauto`'s option `r`) and [`xtetsu`](https://github.com/econcz/stata-xtetsu) 1.0.0: on the same data, both give the same models, criteria and forecasts (see [Correspondence with Stata](#correspondence-with-stata)). Changes between versions are listed in [NEWS.md](NEWS.md).
+Version 1.2.0 of rpanelauto corresponds to the Stata commands [`xtarimau`](https://github.com/econcz/stata-xtarimau) 1.2.0 (with `arimaauto`'s option `r`) and [`xtetsu`](https://github.com/econcz/stata-xtetsu) 1.0.0: on the same data, both give the same models, criteria and forecasts (see [Correspondence with Stata, Python and Julia](#correspondence-with-stata-python-and-julia)). The same functions exist in Python ([pypanelauto](https://github.com/econcz/pypanelauto)) and Julia ([PanelAuto.jl](https://github.com/econcz/PanelAuto.jl)); to reverse time series and estimate models on the reversed data, see [rpanelrev](https://github.com/econcz/rpanelrev) (Stata: [`xtrevu`](https://github.com/econcz/stata-xtrevu)). Changes between versions are listed in [NEWS.md](NEWS.md).
 
 ## Contents
 
@@ -18,7 +18,8 @@ Version 1.2.0 of rpanelauto corresponds to the Stata commands [`xtarimau`](https
   [7. Pre- and Post-Estimation](#7-pre--and-post-estimation),
   [8. Monthly Dates](#8-monthly-dates-frequency--12),
   [9. Gaps](#9-gaps-in-the-time-dimension-gaps),
-  [10. Large Panels](#10-large-panels-keep_models-save-parallel_panels)
+  [10. Large Panels](#10-large-panels-keep_models-save-parallel_panels),
+  [11. The Examples of Stata's xtarimau and xtetsu](#11-the-examples-of-statas-xtarimau-and-xtetsu)
 - [User Reference](#user-reference)
 - [Warnings and Troubleshooting](#warnings-and-troubleshooting)
 - [Correspondence with Stata, Python and Julia](#correspondence-with-stata-python-and-julia)
@@ -74,13 +75,14 @@ The result is an object of class `"panelauto"` with the transformed data and one
 
 ## Examples
 
-The examples use three firms of the Grunfeld investment data (Stata's `webuse grunfeld`, exported as `grunfeld3.csv`: `company`, `year` 1935–1954, `invest`). The same results are obtained in Stata with the commands shown below each example.
+The examples use the Grunfeld investment data (Stata's `webuse grunfeld`: ten firms, `company`, `year` 1935–1954, `invest`, `mvalue`, `kstock`), which the package ships as `extdata/grunfeld.csv`; Examples 1 to 10 use its first three firms. The same results are obtained in Stata with the commands shown below each example.
 
 ### 1. Automatic ARIMA in a Panel
 
 ```r
 library(rpanelauto)
-data <- read.csv("grunfeld3.csv")
+grunfeld <- read.csv(system.file("extdata", "grunfeld.csv", package = "rpanelauto"))
+d <- data <- grunfeld[grunfeld$company <= 3, c("company", "year", "invest")]
 
 fit <- panelauto(data, vars = "invest", dimensions = c("company", "year"))
 summary(fit)
@@ -345,6 +347,159 @@ panelauto_forecast(res, 2)      # Error: The models were dropped (keep_models = 
 ```
 
 `parallel_panels = TRUE` estimates the groups with `future.apply` under the current `future::plan()` (the results are identical to the sequential ones); `keep_models = FALSE` drops the fitted models after their summary is stored; `save` writes the result to an `.rds` file (Stata: `export()` to a `.ster` file).
+
+### 11. The Examples of Stata's `xtarimau` and `xtetsu`
+
+The R-compatible examples of the Stata help files of [`xtarimau`](https://github.com/econcz/stata-xtarimau) (Examples 6 and 7) and [`xtetsu`](https://github.com/econcz/stata-xtetsu) (Examples 5 and 6) use all ten firms. The Stata command is shown in the comment above each call.
+
+```r
+library(rpanelauto)
+d  <- read.csv(system.file("extdata", "grunfeld.csv", package = "rpanelauto"))
+d3 <- d[d$company <= 3, ]
+cols <- c("company", "p", "d", "q", "constant", "aicc")
+
+# xtarimau invest if company <= 3, r forecast(2) heterogeneity
+r <- panelauto(d3, "invest", c("company", "year"), estimate = forecast::auto.arima)
+as.data.frame(r)[, cols]
+panelauto_forecast(r, h = 2)
+```
+
+```text
+                          company p d q constant     aicc
+variable=invest;company=1       1 0 1 0     TRUE 240.1148
+variable=invest;company=2       2 0 1 0    FALSE 234.5159
+variable=invest;company=3       3 0 1 0    FALSE 185.1748
+  variable company step time     mean     lower     upper
+1   invest       1    1 1955 1548.232 1309.6214 1786.8418
+2   invest       1    2 1956 1609.763 1272.3174 1947.2089
+3   invest       2    1 1955  459.300  245.1588  673.4412
+4   invest       2    2 1956  459.300  156.4586  762.1414
+5   invest       3    1 1955  189.600  131.1492  248.0509
+6   invest       3    2 1956  189.600  106.9380  272.2620
+```
+
+```r
+# xtarimau invest if company <= 3, r reverse forecast(1)
+b <- panelauto(d3, "invest", c("company", "year"),
+               estimate = forecast::auto.arima, reverse = TRUE)
+panelauto_forecast(b, h = 1)         # backcasts of 1934
+```
+
+```text
+  variable company step time     mean      lower     upper
+1   invest       1    1   NA 256.0684  17.457193 494.67967
+2   invest       2    1   NA 209.9000  -4.241269 424.04125
+3   invest       3    1   NA  33.1000 -25.350917  91.55091
+```
+
+```r
+# xtarimau invest, r heterogeneity
+a <- panelauto(d, "invest", c("company", "year"), estimate = forecast::auto.arima)
+panelauto_heterogeneity(a)
+```
+
+```text
+  variable order series distinct mode modal_share mean        sd
+1   invest     p     10        1    0         1.0  0.0 0.0000000
+2   invest     d     10        2    1         0.9  1.1 0.3162278
+3   invest     q     10        2    0         0.9  0.1 0.3162278
+4   invest     P     10        1    0         1.0  0.0 0.0000000
+5   invest     D     10        1    0         1.0  0.0 0.0000000
+6   invest     Q     10        1    0         1.0  0.0 0.0000000
+```
+
+```r
+# xtarimau mvalue, r ic(bic)
+m <- panelauto(d, "mvalue", c("company", "year"),
+               estimate = forecast::auto.arima, ic = "bic")
+as.data.frame(m)[, c("company", "p", "d", "q", "constant", "bic")]
+
+# xtarimau invest, r nostepwise approximation(false)
+x <- panelauto(d, "invest", c("company", "year"), estimate = forecast::auto.arima,
+               stepwise = FALSE, approximation = FALSE)
+as.data.frame(x)[, cols]
+```
+
+```text
+                           company p d q constant      bic
+variable=mvalue;company=1        1 0 0 0     TRUE 334.0098
+variable=mvalue;company=2        2 0 0 0     TRUE 290.0192
+variable=mvalue;company=3        3 0 0 1     TRUE 300.1809
+variable=mvalue;company=4        4 0 0 0     TRUE 264.8796
+variable=mvalue;company=5        5 0 1 0    FALSE 188.7933
+variable=mvalue;company=6        6 0 2 1    FALSE 202.2454
+variable=mvalue;company=7        7 0 0 1     TRUE 192.0019
+variable=mvalue;company=8        8 0 1 0    FALSE 246.0490
+variable=mvalue;company=9        9 1 0 0     TRUE 229.2072
+variable=mvalue;company=10      10 0 0 1     TRUE 149.9923
+                           company p d q constant      aicc
+variable=invest;company=1        1 0 1 0     TRUE 240.11478
+variable=invest;company=2        2 3 1 0    FALSE 233.52697
+variable=invest;company=3        3 0 1 0    FALSE 185.17485
+variable=invest;company=4        4 0 1 0    FALSE 174.12152
+variable=invest;company=5        5 0 1 1    FALSE 154.46171
+variable=invest;company=6        6 0 2 1    FALSE 135.65604
+variable=invest;company=7        7 0 1 0    FALSE 150.75885
+variable=invest;company=8        8 3 1 0     TRUE 149.74173
+variable=invest;company=9        9 0 1 0    FALSE 144.86933
+variable=invest;company=10      10 2 1 0    FALSE  53.47643
+```
+
+```r
+# xtetsu invest, heterogeneity
+e <- panelauto(d, "invest", c("company", "year"), estimate = forecast::ets)
+panelauto_heterogeneity(e)
+
+# xtetsu invest if company <= 3, forecast(2) heterogeneity
+e3 <- panelauto(d3, "invest", c("company", "year"), estimate = forecast::ets)
+as.data.frame(e3)[, c("company", "error_type", "trend", "damped", "season", "aicc")]
+panelauto_forecast(e3, h = 2)
+
+# xtetsu invest if company <= 3, reverse forecast(1)
+panelauto_forecast(panelauto(d3, "invest", c("company", "year"),
+                             estimate = forecast::ets, reverse = TRUE), h = 1)
+
+# xtetsu mvalue, ic(bic) model(ZZN)
+em <- panelauto(d, "mvalue", c("company", "year"), estimate = forecast::ets,
+                ic = "bic", model = "ZZN")
+as.data.frame(em)[, c("company", "error_type", "trend", "damped", "season", "bic")]
+```
+
+```text
+  variable      order series distinct mode modal_share mean        sd
+1   invest error_type     10        2    2         0.6  1.6 0.5163978
+2   invest      trend     10        2    0         0.7  0.3 0.4830459
+3   invest     damped     10        1    0         1.0  0.0 0.0000000
+4   invest     season     10        1    0         1.0  0.0 0.0000000
+                          company error_type trend damped season     aicc
+variable=invest;company=1       1          M     N  FALSE      N 254.6317
+variable=invest;company=2       2          A     N  FALSE      N 254.1698
+variable=invest;company=3       3          A     N  FALSE      N 202.2000
+  variable company step time      mean    lower     upper
+1   invest       1    1 1955 1486.6817 836.9042 2136.4593
+2   invest       1    2 1956 1486.6817 556.4514 2416.9121
+3   invest       2    1 1955  535.8242 315.6355  756.0128
+4   invest       2    2 1956  535.8242 297.5839  774.0644
+5   invest       3    1 1955  189.5990 129.5452  249.6528
+6   invest       3    2 1956  189.5990 104.6744  274.5236
+  variable company step time      mean     lower     upper
+1   invest       1    1   NA 322.42009 187.10495 457.73523
+2   invest       2    1   NA 209.91454 -10.09629 429.92537
+3   invest       3    1   NA  33.10119 -26.95273  93.15511
+                           company error_type trend damped season      bic
+variable=mvalue;company=1        1          A     N  FALSE      N 340.1646
+variable=mvalue;company=2        2          A     N  FALSE      N 296.1741
+variable=mvalue;company=3        3          A     N  FALSE      N 307.3912
+variable=mvalue;company=4        4          M     N  FALSE      N 271.0340
+variable=mvalue;company=5        5          M     N  FALSE      N 205.5754
+variable=mvalue;company=6        6          M     A  FALSE      N 225.7080
+variable=mvalue;company=7        7          M     N  FALSE      N 196.3025
+variable=mvalue;company=8        8          A     N  FALSE      N 267.0186
+variable=mvalue;company=9        9          A     N  FALSE      N 233.8289
+variable=mvalue;company=10      10          A     N  FALSE      N 156.9615
+```
+
+Arguments after `...` (here `ic`, `stepwise`, `approximation` and `model`) are passed to the estimator, as Stata passes the options of `arimaauto` and `etsauto`. Stata's `if` and `in` correspond to subsetting the data frame. The default mode of Stata's `arimaauto` (without `r`), with its HEGY, DF-GLS and KPSS tests, has no counterpart in R.
 
 ## User Reference
 

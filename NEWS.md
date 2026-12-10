@@ -28,6 +28,10 @@ records gain an `error` component, the `ts` of a series starts at its first
 time value instead of 1, and unequally spaced time values give a warning
 (whole numbers at frequency 1 are years, so 2000, 2002, 2004 have gaps; set
 `time_step` for other grids).
+* The Grunfeld investment data (ten firms, Stata's `webuse grunfeld`) as
+  `extdata/grunfeld.csv`. The README (Example 11) and `?panelauto`
+  reproduce the R-compatible examples of the help files of Stata's
+  `xtarimau` and `xtetsu` on it.
 
 ## Fixed
 * Panels whose grouping values contain periods were combined: the keys

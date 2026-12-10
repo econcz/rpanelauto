@@ -245,7 +245,12 @@
 #' \code{\link[stats]{arima}},
 #' \code{\link[stats]{ts}},
 #' \code{\link[forecast]{auto.arima}},
-#' \code{\link[forecast]{ets}}
+#' \code{\link[forecast]{ets}}; the Stata commands \code{xtarimau}
+#' (\url{https://github.com/econcz/stata-xtarimau}) and \code{xtetsu}
+#' (\url{https://github.com/econcz/stata-xtetsu}), the Python package
+#' \code{pypanelauto} (\url{https://github.com/econcz/pypanelauto}) and the
+#' Julia package \code{PanelAuto.jl}
+#' (\url{https://github.com/econcz/PanelAuto.jl}).
 #'
 #' @examples
 #'   ## Example: user-defined automatic autoregressive estimation
@@ -345,6 +350,39 @@
 #'   )
 #'
 #'   print(result$data)
+#'
+#'   ## Examples 6 and 7 of Stata's xtarimau and Example 6 of xtetsu:
+#'   ## the Grunfeld investment data (ten firms, 1935-1954)
+#'   if (requireNamespace("forecast", quietly = TRUE)) {
+#'       d  <- utils::read.csv(system.file("extdata", "grunfeld.csv",
+#'                                         package = "rpanelauto"))
+#'       d3 <- d[d$company <= 3, ]
+#'
+#'       # xtarimau invest if company <= 3, r forecast(2) heterogeneity
+#'       r <- panelauto(d3, "invest", c("company", "year"),
+#'                      estimate = forecast::auto.arima)
+#'       as.data.frame(r)        # ARIMA(0,1,0); AICc 240.115, 234.516, 185.175
+#'       panelauto_forecast(r, h = 2)   # firm 1, 1955: 1548.23 [1309.62, 1786.84]
+#'
+#'       # xtarimau invest if company <= 3, r reverse forecast(1)
+#'       b <- panelauto(d3, "invest", c("company", "year"),
+#'                      estimate = forecast::auto.arima, reverse = TRUE)
+#'       panelauto_forecast(b, h = 1)   # firm 1, 1934: 256.07 [17.46, 494.68]
+#'
+#'       # xtarimau invest, r heterogeneity
+#'       panelauto_heterogeneity(panelauto(d, "invest", c("company", "year"),
+#'                                         estimate = forecast::auto.arima))
+#'
+#'       # xtarimau mvalue, r ic(bic): options of auto.arima() follow '...'
+#'       as.data.frame(panelauto(d, "mvalue", c("company", "year"),
+#'                               estimate = forecast::auto.arima, ic = "bic"))
+#'
+#'       # xtetsu invest if company <= 3, forecast(2)
+#'       e <- panelauto(d3, "invest", c("company", "year"),
+#'                      estimate = forecast::ets)
+#'       as.data.frame(e)        # ETS(M,N,N), ETS(A,N,N), ETS(A,N,N)
+#'       panelauto_forecast(e, h = 2)   # firm 1, 1955: 1486.68 [836.90, 2136.46]
+#'   }
 #'
 #' @export
 panelauto <- function(data, vars, dimensions, estimate=NULL, frequency=1,

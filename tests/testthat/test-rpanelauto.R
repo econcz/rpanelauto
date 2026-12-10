@@ -326,15 +326,35 @@ test_that("panelauto rejects invalid data and specifications", {
 test_that("panelauto validates estimation arguments", {
   data <- make_panel_data()
   
+  # without 'estimate', forecast::auto.arima is used (or an error says so)
+  if (requireNamespace("forecast", quietly=TRUE)) {
+    result <- panelauto(
+      data       = data,
+      vars       = "y",
+      dimensions = c("country", "year")
+    )
+    expect_s3_class(result$models[[1L]]$model, "forecast_ARIMA")
+  } else {
+    expect_error(
+      panelauto(
+        data       = data,
+        vars       = "y",
+        dimensions = c("country", "year")
+      ),
+      "estimate.*forecast"
+    )
+  }
+
   expect_error(
     panelauto(
       data       = data,
       vars       = "y",
-      dimensions = c("country", "year")
+      dimensions = c("country", "year"),
+      estimate   = "not a function"
     ),
     "estimate.*estimation function"
   )
-  
+
   expect_error(
     panelauto(
       data       = data,

@@ -8,17 +8,25 @@ panelauto(
   data,
   vars,
   dimensions,
-  estimate,
+  estimate = NULL,
   frequency = 1,
   preestimation = NULL,
   postestimation = NULL,
-  ...
+  ...,
+  gaps = c("warn", "stop", "fill"),
+  time_step = NULL,
+  on_error = c("stop", "warn", "skip"),
+  reverse = FALSE,
+  parallel_panels = FALSE,
+  progress = FALSE,
+  keep_models = TRUE,
+  save = NULL
 )
 }
 \arguments{
 \item{data}{data frame
 Input data containing the dimension variables and the time-series
-variables to be modelled.}
+variables to be modeled.}
 
 \item{vars}{character vector
 Names of the numeric variables for which models are to be estimated.
@@ -32,12 +40,14 @@ while all preceding variables define independent groups. When only one
 dimension is supplied, the selected variables are treated as ungrouped
 time series.}
 
-\item{estimate}{function
+\item{estimate}{function or \code{NULL}, default = \code{NULL}
 Automatic estimation function applied independently to each time series.
 The function must accept a \code{\link[stats]{ts}} object as its first
 argument and return a fitted model object. Additional arguments required
 by the estimation function can be supplied through \code{...}. The
-function may be provided by another package or defined by the user.}
+function may be provided by another package or defined by the user.
+\code{NULL} uses \code{forecast::auto.arima}, which requires the
+\pkg{forecast} package.}
 
 \item{frequency}{numeric scalar, default = \code{1}
 Frequency used when converting each ordered variable to a
@@ -62,10 +72,74 @@ values, residuals, forecasts, standard errors, or other post-estimation
 quantities to the group data frame.}
 
 \item{...}{Optional.
-Additional arguments passed unchanged to \code{estimate}.}
+Additional arguments passed unchanged to \code{estimate}. The arguments
+after \code{...} (\code{gaps} to \code{save}) must be named, so that
+unnamed arguments reach \code{estimate} as in version 1.0.0.}
+
+\item{gaps}{character scalar, default = \code{"warn"}
+What to do when the values of the final dimension of a series are not
+equally spaced (\code{stats::ts()} assumes equal spacing): \code{"warn"}
+estimates the series as it is, with a warning; \code{"stop"} stops;
+\code{"fill"} passes the series to \code{estimate} with \code{NA} in the
+missing periods (the data themselves are not changed, so the fitted
+values of the model are then longer than the group data). With
+\code{"fill"}, two observations in the same period (e.g. two dates in one
+month at \code{frequency = 12}) or between periods are an error.
+\code{"fill"} also needs \code{time_step} for decimal times with an
+inferred step (e.g. \code{POSIXct} fractions of a second, or 1/3 s): such
+a step carries the rounding error of the times, and steps that fit the
+same times can count the periods of a gap differently. Whole numbers,
+\code{integer64}, whole seconds and calendar periods are inferred exactly.}
+
+\item{time_step}{positive number or \code{NULL}, default = \code{NULL}
+The length of one period in the units of the final dimension, for the
+spacing check and \code{gaps = "fill"}. \code{NULL} uses one year for
+whole numbers at \code{frequency = 1} (calendar years, so 2000, 2002,
+2004 have gaps), 1 / \code{frequency} for fractional years such as
+2001.25, the calendar month, quarter or year for \code{Date} and
+\code{POSIXct} values at \code{frequency} 12, 4 or 1 (for
+\code{POSIXct} only while each period holds one time), and otherwise the
+smallest step in the series, refined over the whole series. Give it for other grids, e.g. \code{10} for
+an index 10, 20, 30 or \code{7} for weekly dates.}
+
+\item{on_error}{character scalar, default = \code{"stop"}
+What to do when \code{estimate} fails for a series: \code{"stop"} stops;
+\code{"warn"} warns, skips \code{postestimation} and keeps the series with
+\code{model = NULL} and the error message in \code{error}; \code{"skip"}
+leaves the series out of \code{models} without a warning.}
+
+\item{reverse}{logical scalar, default = \code{FALSE}
+If \code{TRUE}, every series is estimated in reverse time order (as
+prepared by \code{rpanelrev::panelrev}), so that forecasts are
+backcasts. The data are returned in their original row order, and the
+values added by \code{postestimation} are aligned with the rows they were
+computed for. Lags in the models are leads of the original series.}
+
+\item{parallel_panels}{logical scalar, default = \code{FALSE}
+If \code{TRUE}, the panel groups are estimated in parallel with
+\code{future.apply::future_lapply} (requires the \pkg{future.apply}
+package and a \code{future::plan()}). The argument is not called
+\code{parallel} so as not to capture the \code{parallel} argument of
+\code{forecast::auto.arima}.}
+
+\item{progress}{logical scalar, default = \code{FALSE}
+If \code{TRUE}, a text progress bar over the panel groups is shown (the
+equivalent of the dots of Stata's \code{xtarimau}); ignored with
+\code{parallel_panels = TRUE}.}
+
+\item{keep_models}{logical scalar, default = \code{TRUE}
+If \code{FALSE}, the fitted models are dropped from \code{models} after
+their summary (see \code{\link{summary.panelauto}}) has been stored, to
+save memory with many panels; \code{panelauto_forecast} then needs the
+models and is not available.}
+
+\item{save}{character scalar or \code{NULL}, default = \code{NULL}
+Path of an \code{.rds} file to which the result is saved with
+\code{saveRDS} (the equivalent of Stata's \code{export()}).}
 }
 \value{
-A named list containing at least the following components:
+An object of class \code{"panelauto"}: a named list containing at least the
+following components:
 \describe{
 \item{\code{data}}{
 The complete data frame after application of the optional
@@ -78,7 +152,7 @@ every combination of the grouping dimensions. Each model record contains
 the following components:
 \describe{
 \item{\code{variable}}{
-Name of the modelled variable.
+Name of the modeled variable.
 }
 \item{\code{group}}{
 Named list identifying the values of the grouping dimensions. This
@@ -86,23 +160,32 @@ component is an empty list when no grouping dimensions are supplied.
 }
 \item{\code{model}}{
 The fitted model returned by \code{estimate}, or the model component
-returned by \code{postestimation}.
+returned by \code{postestimation} (\code{NULL} when the estimation
+failed with \code{on_error = "warn"} or with
+\code{keep_models = FALSE}).
+}
+\item{\code{error}}{
+The error message of a failed estimation, otherwise \code{NULL}.
 }
 }
 }
 }
 }
 \description{
-Applies a user-supplied automatic estimation function independently to the
-selected time-series variables in a data frame. Estimation is performed
-separately for every combination of the preceding dimensions, while the
-final dimension determines the ordering of observations within each time
-series.
+Applies an automatic estimation function (by default
+\code{forecast::auto.arima}) independently to the selected time-series
+variables in a data frame. Estimation is performed separately for every
+combination of the preceding dimensions, while the final dimension
+determines the ordering of observations within each time series.
 }
 \details{
 When only one dimension is supplied, each selected variable is treated as a
 single ungrouped time series. Optional pre-estimation and post-estimation
 functions can be evaluated before and after each automatic estimation.
+The result has \code{summary} and \code{as.data.frame} methods that give the
+best model of every series (the equivalent of Stata's \code{r(models)} of
+\code{xtarimau}), and \code{\link{panelauto_forecast}} and
+\code{\link{panelauto_heterogeneity}} work on it.
 
 The final variable in \code{dimensions} determines the ordering of
 observations within each time series. All preceding dimension variables
@@ -128,6 +211,25 @@ each variable listed in \code{vars} is treated as one ungrouped time series.
 The dimension variables themselves are not modified, and the original row
 order of \code{data} is preserved.
 
+Each series is converted with \code{stats::ts(x, start, frequency)}. The
+start is taken from the first value of the final dimension when it is a
+calendar time: a whole-number year (\code{frequency = 1}, without
+\code{time_step} or with \code{time_step = 1}), a numeric time such as
+\code{2001.25} (\code{frequency > 1}), or a \code{Date} with
+\code{frequency} 1, 4 or 12. Numeric and \code{integer64} (package 'bit64')
+times count as calendar times only while their absolute values are below
+\eqn{2^{31}}. This is a conservative cutoff of the package, not a limit of
+R: doubles are exact far beyond it, but near \eqn{2^{53}} the start, end
+and forecast times of a \code{ts} are no longer exact, and the cutoff keeps
+a wide margin from that. Otherwise (and with \code{reverse = TRUE}) the series starts at 1,
+and the \code{time} column of \code{panelauto_forecast()} then counts
+periods from the first observation (1, 2, ...) instead of time values.
+
+With \code{time_step}, every time value must lie on the grid of the first
+value plus whole multiples of \code{time_step}: exactly for whole numbers
+and \code{integer64}, and up to the rounding error of doubles otherwise.
+A value off the grid counts as unequally spaced.
+
 Missing values in variables listed in \code{vars} are passed unchanged to
 the estimation function. Their admissibility and treatment therefore depend
 on the selected estimator.
@@ -138,7 +240,8 @@ of the dimension variables must uniquely identify one observation.
 The order of operations within each panel group is:
 
 \enumerate{
-\item Order observations by the final dimension.
+\item Order observations by the final dimension (in reverse with
+\code{reverse = TRUE}) and check their spacing (\code{gaps}).
 \item Apply \code{preestimation} to the ordered group data.
 \item Convert each selected variable to a \code{ts} object.
 \item Apply \code{estimate} independently to each time series.
@@ -151,7 +254,7 @@ The \code{preestimation} and \code{postestimation} functions must preserve
 the number of observations and the values of all dimension variables within
 each group.
 
-When several variables are modelled, \code{postestimation} should generally
+When several variables are modeled, \code{postestimation} should generally
 use variable-specific output names to avoid overwriting quantities created
 for another model. When the function declares a \code{variable} argument,
 \code{panelauto} supplies the name of the current variable automatically.
@@ -202,21 +305,32 @@ supplied through a user-defined wrapper.
       orders     = 1:2
   )
 
-  print(result$data)
-  print(result$models[[1L]]$model)
+  print(result)
+  summary(result)                        # the best model of every series
+  panelauto_heterogeneity(result)        # dispersion of the orders
+  panelauto_forecast(result, h = 3)      # forecasts for 2021-2023
 
-  ## Example: automatic ARIMA estimation
+  ## Example: automatic ARIMA estimation (the default estimator)
 
   if (requireNamespace("forecast", quietly = TRUE)) {
       result <- panelauto(
           data       = data,
           vars       = "y",
           dimensions = c("country", "year"),
-          estimate   = forecast::auto.arima,
           seasonal   = FALSE
       )
 
       print(result$models[[1L]]$model)
+
+      # backcasts for 1998-2000
+      backcast <- panelauto(
+          data       = data,
+          vars       = "y",
+          dimensions = c("country", "year"),
+          reverse    = TRUE,
+          seasonal   = FALSE
+      )
+      panelauto_forecast(backcast, h = 3)
   }
 
   ## Pre-estimation, estimation, and fitted values
@@ -236,7 +350,7 @@ supplied through a user-defined wrapper.
           residual_name <- paste0(variable, "_residual")
 
           data[[residual_name]] <- as.numeric(stats::residuals(model))
-          data[[fitted_name]]   <- data[[variable]] - 
+          data[[fitted_name]]   <- data[[variable]] -
                                    as.numeric(stats::residuals(model))
 
           list(
@@ -250,6 +364,9 @@ supplied through a user-defined wrapper.
 
 }
 \seealso{
+\code{\link{summary.panelauto}},
+\code{\link{panelauto_forecast}},
+\code{\link{panelauto_heterogeneity}},
 \code{\link[stats]{arima}},
 \code{\link[stats]{ts}},
 \code{\link[forecast]{auto.arima}},

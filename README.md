@@ -25,7 +25,7 @@ Version 1.2.0 of rpanelauto corresponds to the Stata commands [`xtarimau`](https
 - [Correspondence with Stata, Python and Julia](#correspondence-with-stata-python-and-julia)
 - [Limitations](#limitations)
 - [What's New in 1.2.0](#whats-new-in-120)
-- [Citing](#citing) · [Acknowledgements](#acknowledgements) · [Bibliography](#bibliography) · [License](#license)
+- [Citing](#citing) · [Acknowledgments](#acknowledgments) · [Bibliography](#bibliography) · [License](#license)
 
 ## Installation
 
@@ -506,13 +506,15 @@ Arguments after `...` (here `ic`, `stepwise`, `approximation` and `model`) are p
 ### `panelauto()`
 
 ```r
-panelauto(data, vars, dimensions, estimate = NULL, frequency = 1,
-          preestimation = NULL, postestimation = NULL, ...,
+panelauto(..., data, vars, dimensions, estimate = NULL, frequency = 1,
+          preestimation = NULL, postestimation = NULL,
           gaps = c("warn", "stop", "fill"), time_step = NULL,
           on_error = c("stop", "warn", "skip"), reverse = FALSE,
           parallel_panels = FALSE, progress = FALSE,
           keep_models = TRUE, save = NULL)
 ```
+
+The arguments `data` to `postestimation` follow `...` but may still be given by position: the first unnamed arguments fill them in this order, and further unnamed arguments reach `estimate`. Because they follow `...`, the arguments of `estimate` are never partially matched to them, so that, e.g., `panelauto(d, "invest", c("company", "year"), d = 1)` passes `d = 1` to `forecast::auto.arima`. The arguments `gaps` to `save` must be named.
 
 **Arguments:**
 `data` : *data frame*<br>
@@ -636,7 +638,7 @@ See [NEWS.md](NEWS.md) for all changes.
 
 Bolotov, I. (2026). *rpanelauto: Perform Automatic Estimation on Time Series in Multidimensional Panels*. R package version 1.2.0. <https://github.com/econcz/rpanelauto>
 
-## Acknowledgements
+## Acknowledgments
 
 The preparation of versions 1.1.0 and 1.2.0 — code changes, tests and documentation — was assisted by Claude (Anthropic), an AI assistant.
 

@@ -17,6 +17,14 @@ was assisted by Claude (Anthropic), an AI assistant.
   coded as in Stata's `xtetsu` (`error_type` 1 A, 2 M; `trend` and `season`
   0 N, 1 A, 2 M; `damped` 0 or 1).
 
+## Fixed
+* The arguments of `estimate` are no longer partially matched to those of
+  `panelauto()`: `d = 1` of `forecast::auto.arima` was taken for `data` or
+  `dimensions` and stopped with "argument matches multiple formal
+  arguments". The arguments `data` to `postestimation` now follow `...`;
+  unnamed arguments still fill them in their order, so existing calls work
+  as before.
+
 # rpanelauto 1.1.0
 
 Version 1.1.0 brings `panelauto()` closer to Stata's `xtarimau` and adds

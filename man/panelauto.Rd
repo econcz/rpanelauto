@@ -5,6 +5,7 @@
 \title{Perform Automatic Estimation on Time Series in Multidimensional Panels}
 \usage{
 panelauto(
+  ...,
   data,
   vars,
   dimensions,
@@ -12,7 +13,6 @@ panelauto(
   frequency = 1,
   preestimation = NULL,
   postestimation = NULL,
-  ...,
   gaps = c("warn", "stop", "fill"),
   time_step = NULL,
   on_error = c("stop", "warn", "skip"),
@@ -24,6 +24,17 @@ panelauto(
 )
 }
 \arguments{
+\item{...}{Optional.
+Additional arguments passed unchanged to \code{estimate}. The first
+unnamed arguments give \code{data}, \code{vars}, \code{dimensions},
+\code{estimate}, \code{frequency}, \code{preestimation} and
+\code{postestimation}, in this order, unless they are named; further
+unnamed arguments reach \code{estimate}. The arguments of
+\code{estimate} are matched exactly, never partially, so that, e.g.,
+\code{d = 1} of \code{forecast::auto.arima} is not taken for
+\code{data} or \code{dimensions}. The arguments \code{gaps} to
+\code{save} must be named.}
+
 \item{data}{data frame
 Input data containing the dimension variables and the time-series
 variables to be modeled.}
@@ -70,11 +81,6 @@ model. It must return the final result as a named list containing
 components \code{data} and \code{model}. The function may add fitted
 values, residuals, forecasts, standard errors, or other post-estimation
 quantities to the group data frame.}
-
-\item{...}{Optional.
-Additional arguments passed unchanged to \code{estimate}. The arguments
-after \code{...} (\code{gaps} to \code{save}) must be named, so that
-unnamed arguments reach \code{estimate} as in version 1.0.0.}
 
 \item{gaps}{character scalar, default = \code{"warn"}
 What to do when the values of the final dimension of a series are not

@@ -28,3 +28,18 @@ test_that("summaries have an aicc column and ETS components (1.2.0)", {
   expect_setequal(hetero$order, c("error_type", "trend", "damped", "season"))
   expect_true(all(hetero$series == 2L))
 })
+
+test_that("arguments of estimate are not partially matched (d of auto.arima)", {
+  skip_if_not_installed("forecast")
+  d  <- read.csv(system.file("extdata", "grunfeld.csv", package = "rpanelauto"))
+  d3 <- d[d$company <= 3, ]
+  r1 <- panelauto(d3, "invest", c("company", "year"),
+                  estimate = forecast::auto.arima, d = 1)
+  r2 <- panelauto(data = d3, "invest", c("company", "year"),
+                  estimate = forecast::auto.arima, d = 1)
+  r3 <- panelauto(d3, "invest", c("company", "year"), forecast::auto.arima,
+                  1, d = 1)
+  for (r in list(r1, r2, r3)) expect_equal(as.data.frame(r)$d, c(1, 1, 1))
+  expect_error(panelauto(vars = "invest"), "'data' must be a data frame")
+  expect_error(panelauto(d3), "'vars' must be")
+})

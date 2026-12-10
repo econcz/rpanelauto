@@ -123,9 +123,15 @@
 #'   \code{saveRDS} (the equivalent of Stata's \code{export()}).
 #'
 #' @param ... Optional.
-#'   Additional arguments passed unchanged to \code{estimate}. The arguments
-#'   after \code{...} (\code{gaps} to \code{save}) must be named, so that
-#'   unnamed arguments reach \code{estimate} as in version 1.0.0.
+#'   Additional arguments passed unchanged to \code{estimate}. The first
+#'   unnamed arguments give \code{data}, \code{vars}, \code{dimensions},
+#'   \code{estimate}, \code{frequency}, \code{preestimation} and
+#'   \code{postestimation}, in this order, unless they are named; further
+#'   unnamed arguments reach \code{estimate}. The arguments of
+#'   \code{estimate} are matched exactly, never partially, so that, e.g.,
+#'   \code{d = 1} of \code{forecast::auto.arima} is not taken for
+#'   \code{data} or \code{dimensions}. The arguments \code{gaps} to
+#'   \code{save} must be named.
 #'
 #' @return
 #' An object of class \code{"panelauto"}: a named list containing at least the
@@ -385,19 +391,49 @@
 #'   }
 #'
 #' @export
-panelauto <- function(data, vars, dimensions, estimate=NULL, frequency=1,
-                      preestimation=NULL, postestimation=NULL, ...,
+panelauto <- function(..., data, vars, dimensions, estimate=NULL, frequency=1,
+                      preestimation=NULL, postestimation=NULL,
                       gaps=c("warn", "stop", "fill"), time_step=NULL,
                       on_error=c("stop", "warn", "skip"), reverse=FALSE,
                       parallel_panels=FALSE, progress=FALSE, keep_models=TRUE,
                       save=NULL) {
+  # the arguments 'data' to 'postestimation' follow '...', so that the
+  # arguments of 'estimate' are not partially matched to them (e.g. 'd' of
+  # forecast::auto.arima to 'data' or 'dimensions'); unnamed arguments fill
+  # them in their order, as if they preceded '...'
+  dots                            <- list(...)
+  dot_names                       <- names(dots)
+  if (is.null(dot_names)) dot_names <- rep("", length(dots))
+  slots                           <- c("data", "vars", "dimensions",
+                                       "estimate", "frequency",
+                                       "preestimation", "postestimation")
+  given                           <- c(!missing(data), !missing(vars),
+                                       !missing(dimensions),
+                                       !missing(estimate),
+                                       !missing(frequency),
+                                       !missing(preestimation),
+                                       !missing(postestimation))
+  unnamed                         <- which(dot_names == "")
+  used                            <- integer(0)
+  for (slot in slots[!given]) {
+    if (length(unnamed) == length(used)) break
+    k                             <- unnamed[length(used) + 1L]
+    assign(slot, dots[[k]])
+    given[slots == slot]          <- TRUE
+    used                          <- c(used, k)
+  }
+  estimate_args                   <- if (length(used)) dots[-used] else dots
+  if (!given[1L])
+    stop("'data' must be a data frame.",                        call. = FALSE)
+  if (!given[2L]) vars            <- NULL
+  if (!given[3L]) dimensions      <- NULL
   # 'data' checks
   if (!is.data.frame(data))
     stop("'data' must be a data frame.",                        call. = FALSE)
   if (nrow(data)                                                      ==   0L)
     stop("'data' must contain at least one observation.",       call. = FALSE)
   # 'vars' checks
-  if (missing(vars)            || !is.character(vars)                         ||
+  if (is.null(vars)            || !is.character(vars)                         ||
       length(vars)       == 0L || anyNA(vars)                                 ||
       any(vars           == ""))
     stop("'vars' must be a non-empty character vector of ",
@@ -413,7 +449,7 @@ panelauto <- function(data, vars, dimensions, estimate=NULL, frequency=1,
     stop("Variables in 'vars' must be numeric: ",
          paste(vars[!numeric_vars], collapse=", "),        ".", call. = FALSE)
   # 'dimensions' checks
-  if (missing(dimensions)      || !is.character(dimensions)                   ||
+  if (is.null(dimensions)      || !is.character(dimensions)                   ||
       length(dimensions) == 0L || anyNA(dimensions)                           ||
       any(dimensions     == ""))
     stop("'dimensions' must be a non-empty character vector ",
@@ -481,7 +517,6 @@ panelauto <- function(data, vars, dimensions, estimate=NULL, frequency=1,
   groups                          <- group_rows(data, group_dimensions)
   time_codes                      <- exact_codes(data[[time_dimension]])
   # parse estimation arguments
-  estimate_args                   <- list(...)
   post_formals                    <- if (is.null(postestimation)) NULL else
     names(formals(postestimation))
   accepts_variable                <- !is.null(post_formals)                   &&

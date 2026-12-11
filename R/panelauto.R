@@ -244,6 +244,11 @@
 #' series as its first argument. Functions with different interfaces can be
 #' supplied through a user-defined wrapper.
 #'
+#' Version 1.2.0 of \pkg{rpanelauto} corresponds to version 1.0.0 of the
+#' Python package \pkg{pypanelauto} and of the Julia package
+#' \pkg{PanelAuto.jl}, and to the Stata commands \code{xtarimau} 1.2.0 and
+#' \code{xtetsu} 1.0.0.
+#'
 #' @seealso
 #' \code{\link{summary.panelauto}},
 #' \code{\link{panelauto_forecast}},

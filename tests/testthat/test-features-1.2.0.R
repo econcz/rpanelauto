@@ -1,4 +1,4 @@
-test_that("summaries have an aicc column and ETS components (1.2.0)", {
+test_that("summaries have an aicc column and ETS components (1.1.0)", {
   skip_if_not_installed("forecast")
   set.seed(1L)
   data <- data.frame(

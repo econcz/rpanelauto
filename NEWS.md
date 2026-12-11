@@ -1,30 +1,3 @@
-# rpanelauto 1.2.0
-
-Version 1.2.0 completes the correspondence with Stata's `xtarimau` 1.2.0 and
-`xtetsu` 1.0.0: the same columns in the summaries of `auto.arima()` and
-`ets()` models, so that both give the same tables on the same data.
-
-The preparation of version 1.2.0 — code changes, tests and documentation —
-was assisted by Claude (Anthropic), an AI assistant.
-
-## Added
-* `as.data.frame()` and `summary()` have an `aicc` column (the AICc of
-  `forecast::Arima` and `forecast::ets` fits).
-* Exponential smoothing models (`estimate = forecast::ets`): the columns
-  `error_type`, `trend`, `damped`, `season`, `m`, `alpha`, `beta`, `gamma`,
-  `phi` and `sigma2`, which are left out when no model is an `ets` fit.
-  `panelauto_heterogeneity()` describes the dispersion of the components,
-  coded as in Stata's `xtetsu` (`error_type` 1 A, 2 M; `trend` and `season`
-  0 N, 1 A, 2 M; `damped` 0 or 1).
-
-## Fixed
-* The arguments of `estimate` are no longer partially matched to those of
-  `panelauto()`: `d = 1` of `forecast::auto.arima` was taken for `data` or
-  `dimensions` and stopped with "argument matches multiple formal
-  arguments". The arguments `data` to `postestimation` now follow `...`;
-  unnamed arguments still fill them in their order, so existing calls work
-  as before.
-
 # rpanelauto 1.1.0
 
 Version 1.1.0 brings `panelauto()` closer to Stata's `xtarimau` and adds
@@ -36,24 +9,23 @@ records gain an `error` component, the `ts` of a series starts at its first
 time value instead of 1, and unequally spaced time values give a warning
 (whole numbers at frequency 1 are years, so 2000, 2002, 2004 have gaps; set
 `time_step` for other grids).
-* The Grunfeld investment data (ten firms, Stata's `webuse grunfeld`) as
-  `extdata/grunfeld.csv`. The README (Example 11) and `?panelauto`
-  reproduce the R-compatible examples of the help files of Stata's
-  `xtarimau` and `xtetsu` on it.
 
-## Fixed
-* Panels whose grouping values contain periods were combined: the keys
-  ("a.b", "c") and ("a", "b.c") formed one group, so one model was fitted to
-  two series (also in 1.0.0). Groups are now formed from tuples of integer
-  codes, matched exactly on the values, so keys that print alike (subsecond
-  times, numbers one machine epsilon apart, `bit64::integer64`
-  values) stay separate. Found in an
-  external review.
+The summaries of `auto.arima()` and `ets()` models have the same columns as
+those of Stata's `xtarimau` 1.2.0 and `xtetsu` 1.0.0, so that both give the
+same tables on the same data.
 
 The preparation of version 1.1.0 — code changes, tests and documentation —
 was assisted by Claude (Anthropic), an AI assistant.
 
 ## Added
+* `as.data.frame()` and `summary()` have an `aicc` column (the AICc of
+  `forecast::Arima` and `forecast::ets` fits).
+* Exponential smoothing models (`estimate = forecast::ets`): the columns
+  `error_type`, `trend`, `damped`, `season`, `m`, `alpha`, `beta`, `gamma`,
+  `phi` and `sigma2`, which are left out when no model is an `ets` fit.
+  `panelauto_heterogeneity()` describes the dispersion of the components,
+  coded as in Stata's `xtetsu` (`error_type` 1 A, 2 M; `trend` and `season`
+  0 N, 1 A, 2 M; `damped` 0 or 1).
 * `estimate` defaults to `forecast::auto.arima` (when 'forecast' is
   installed), as Stata's `xtarimau` uses `arimaauto`.
 * `as.data.frame()` and `summary()` methods: one row per series with the
@@ -113,6 +85,25 @@ was assisted by Claude (Anthropic), an AI assistant.
 * `keep_models` and `save` arguments: drop the fitted models after their
   summary has been stored, and save the result as an `.rds` file (Stata's
   `export()`).
+* The Grunfeld investment data (ten firms, Stata's `webuse grunfeld`) as
+  `extdata/grunfeld.csv`. The README (Example 11) and `?panelauto`
+  reproduce the R-compatible examples of the help files of Stata's
+  `xtarimau` and `xtetsu` on it.
+
+## Fixed
+* The arguments of `estimate` are no longer partially matched to those of
+  `panelauto()`: `d = 1` of `forecast::auto.arima` was taken for `data` or
+  `dimensions` and stopped with "argument matches multiple formal
+  arguments". The arguments `data` to `postestimation` now follow `...`;
+  unnamed arguments still fill them in their order, so existing calls work
+  as before.
+* Panels whose grouping values contain periods were combined: the keys
+  ("a.b", "c") and ("a", "b.c") formed one group, so one model was fitted to
+  two series (also in 1.0.0). Groups are now formed from tuples of integer
+  codes, matched exactly on the values, so keys that print alike (subsecond
+  times, numbers one machine epsilon apart, `bit64::integer64`
+  values) stay separate. Found in an
+  external review.
 
 ## Infrastructure
 * R session files (`.Rproj.user/`, `.Rhistory`) are no longer tracked;

@@ -1,6 +1,6 @@
 Package: rpanelauto
 Title: Perform Automatic Estimation on Time Series in Multidimensional Panels
-Version: 1.2.0
+Version: 1.1.0
 Authors@R: c(
         person("Ilya", "Bolotov", email = "ilya.bolotov@vse.cz",
                         role = c("aut", "cre"),

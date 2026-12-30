@@ -1,3 +1,15 @@
+# rpanelauto 1.1.2
+
+Version 1.1.2 corresponds to version 1.2.0 of the Python package pypanelauto
+and of the Julia package PanelAuto.jl, and to Stata's `xtarimau` 1.2.2 and
+`xtetsu` 1.0.4, which follow forecast 9.1.0.
+
+## Fixed
+
+* `panelauto_forecast()`: with `gaps = "warn"`, `time` follows the last
+  observation of the series, as in Python, Julia and Stata; it was counted
+  from the first one, too early by the number of missing periods.
+
 # rpanelauto 1.1.0
 
 Version 1.1.0 brings `panelauto()` closer to Stata's `xtarimau` and adds

@@ -2,7 +2,7 @@
 
 **rpanelauto** applies an automatic time-series estimator, by default `forecast::auto.arima()`, independently to every time series of a multidimensional panel (e.g. country × sector × year), and collects the results: the fitted models, one table of the selected models, the dispersion of the selected orders across the panels, and forecasts with prediction intervals of all series. Any estimator that accepts a `ts` as its first argument can be used, e.g. `forecast::ets()` for exponential smoothing state space models or a user-defined function. The package checks the spacing of the time dimension, handles failing series, estimates in reverse time order for backcasting and can estimate the panels in parallel.
 
-Version 1.1.0 of rpanelauto corresponds to the Stata commands [`xtarimau`](https://github.com/econcz/stata-xtarimau) 1.2.0 (with `arimaauto`'s option `r`) and [`xtetsu`](https://github.com/econcz/stata-xtetsu) 1.0.0: on the same data, both give the same models, criteria and forecasts (see [Correspondence with Stata, Python and Julia](#correspondence-with-stata-python-and-julia)). The same functions exist in Python ([pypanelauto](https://github.com/econcz/pypanelauto)) and Julia ([PanelAuto.jl](https://github.com/econcz/PanelAuto.jl)); to reverse time series and estimate models on the reversed data, see [rpanelrev](https://github.com/econcz/rpanelrev) (Stata: [`xtrevu`](https://github.com/econcz/stata-xtrevu)). Changes between versions are listed in [NEWS.md](NEWS.md).
+Version 1.1.2 of rpanelauto corresponds to the Stata commands [`xtarimau`](https://github.com/econcz/stata-xtarimau) 1.2.2 (with `arimaauto`'s option `r`) and [`xtetsu`](https://github.com/econcz/stata-xtetsu) 1.0.4, which follow forecast 9.1.0: on the same data, both give the same models, criteria and forecasts except for rounding (see [Correspondence with Stata, Python and Julia](#correspondence-with-stata-python-and-julia)). The same functions exist in Python ([pypanelauto](https://github.com/econcz/pypanelauto)) and Julia ([PanelAuto.jl](https://github.com/econcz/PanelAuto.jl)); to reverse time series and estimate models on the reversed data, see [rpanelrev](https://github.com/econcz/rpanelrev) (Stata: [`xtrevu`](https://github.com/econcz/stata-xtrevu)). Changes between versions are listed in [NEWS.md](NEWS.md).
 
 ## Contents
 
@@ -24,7 +24,7 @@ Version 1.1.0 of rpanelauto corresponds to the Stata commands [`xtarimau`](https
 - [Warnings and Troubleshooting](#warnings-and-troubleshooting)
 - [Correspondence with Stata, Python and Julia](#correspondence-with-stata-python-and-julia)
 - [Limitations](#limitations)
-- [What's New in 1.1.0](#whats-new-in-110)
+- [What's New in 1.1.2](#whats-new-in-112)
 - [Citing](#citing) · [Acknowledgments](#acknowledgments) · [Bibliography](#bibliography) · [License](#license)
 
 ## Installation
@@ -590,7 +590,7 @@ For every variable and order or component: `series`, `distinct`, `mode`, `modal_
 
 ### `panelauto_forecast(x, h = 1, level = 95)`
 
-Columns `variable`, the grouping dimensions, `step`, `time`, `mean`, `lower`, `upper`; with `reverse = TRUE`, the forecasts are backcasts and `time` is `NA`. Stata: `r(forecasts)` with options `forecast()` and `flevel()`.
+Columns `variable`, the grouping dimensions, `step`, `time`, `mean`, `lower`, `upper`; `time` follows the last observation, also with `gaps = "warn"`; with `reverse = TRUE`, the forecasts are backcasts and `time` is `NA`. Stata: `r(forecasts)` with options `forecast()` and `flevel()`.
 
 ## Warnings and Troubleshooting
 
@@ -609,12 +609,12 @@ Columns `variable`, the grouping dimensions, `step`, `time`, `mean`, `lower`, `u
 
 ## Correspondence with Stata, Python and Julia
 
-| R (rpanelauto 1.1.0) | Stata | Python (pypanelauto 1.1.0), Julia (PanelAuto.jl 1.1.0) | Same results |
+| R (rpanelauto 1.1.2, forecast 9.1.0) | Stata | Python (pypanelauto 1.2.0), Julia (PanelAuto.jl 1.2.0) | Same results |
 |---|---|---|---|
-| `forecast::auto.arima(y)` | `arimaauto y, r` (1.2.0) | `auto_arima(y, m=…)` | model and constant; AICc identical in Python/Julia, within ~10⁻³ in Stata |
-| `forecast::ets(y)` | `etsauto y` (1.0.0) | `ets(y, m=…)` | model, LLF, AICc, forecasts |
-| `panelauto(..., estimate = forecast::auto.arima)` | `xtarimau y, r` (1.2.0) | `panelauto(...)` | model tables, heterogeneity, forecasts and backcasts |
-| `panelauto(..., estimate = forecast::ets)` | `xtetsu y` (1.0.0) | `panelauto(..., estimate=ets)` | the same |
+| `forecast::auto.arima(y)` | `arimaauto y, r` (1.3.0) | `auto_arima(y, m=…)` | model, constant, AICc, forecasts |
+| `forecast::ets(y)` | `etsauto y` (1.1.0) | `ets(y, m=…)` | model, LLF, AICc, forecasts |
+| `panelauto(..., estimate = forecast::auto.arima)` | `xtarimau y, r` (1.2.2) | `panelauto(...)` | model tables, heterogeneity, forecasts and backcasts |
+| `panelauto(..., estimate = forecast::ets)` | `xtetsu y` (1.0.4) | `panelauto(..., estimate=ets)` | the same |
 | `rpanelrev::panelrev()` | `xtrevu` | `pypanelrev`, `PanelRev.jl` | reversed variables, coefficients and predictions |
 
 Python and Julia port R's `stats::arima()`, `optim()`, `auto.arima()` and `ets()` line by line, so their criteria agree with R's to 10⁻⁷; R's `parallel_panels` has no counterpart there, and they report dates as dates rather than as decimal `ts` times.
@@ -624,10 +624,14 @@ The default mode of Stata's `arimaauto` (without `r`) is a Stata-adjusted Hyndma
 ## Limitations
 
 - The estimation of every series is independent: there is no pooling across panels.
-- `gaps = "fill"` inserts `NA` values; `forecast::auto.arima()` handles them, but `forecast::ets()` does not.
+- `gaps = "fill"` inserts `NA` values; `forecast::auto.arima()` handles them, and `forecast::ets()` does since forecast 9.0.0.
 - Forecasts use `forecast::forecast()` when it supports the model and `stats::predict()` otherwise; models whose `predict()` gives point forecasts only have `NA` intervals.
 
-## What's New in 1.1.0
+## What's New in 1.1.2
+
+- `panelauto_forecast()`: with `gaps = "warn"`, `time` follows the last observation of a series with gaps (it was counted from the first one).
+
+Version 1.1.0 brought:
 
 - `estimate` defaults to `forecast::auto.arima`; `as.data.frame()`, `summary()` and `print()` methods give one row per series, as Stata's `r(models)`.
 - `panelauto_forecast()` and `panelauto_heterogeneity()`: forecasts with prediction intervals and the dispersion of the selected orders or components across the panels.
@@ -639,11 +643,11 @@ See [NEWS.md](NEWS.md) for all changes.
 
 ## Citing
 
-Bolotov, I. (2026). *rpanelauto: Perform Automatic Estimation on Time Series in Multidimensional Panels*. R package version 1.1.0. <https://github.com/econcz/rpanelauto>
+Bolotov, I. (2026). *rpanelauto: Perform Automatic Estimation on Time Series in Multidimensional Panels*. R package version 1.1.2. <https://github.com/econcz/rpanelauto>
 
 ## Acknowledgments
 
-The preparation of version 1.1.0 — code changes, tests and documentation — was assisted by Claude (Anthropic), an AI assistant.
+The preparation of versions 1.1.0 and 1.1.2 — code changes, tests and documentation — was assisted by Claude (Anthropic), an AI assistant.
 
 ## Bibliography
 

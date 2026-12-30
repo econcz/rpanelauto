@@ -17,8 +17,9 @@ the prediction interval.}
 }
 \value{
 A data frame with columns \code{variable}, the grouping dimensions,
-\code{step}, \code{time} (the time of the \code{ts} forecast),
-\code{mean}, \code{lower} and \code{upper} (a grouping dimension named
+\code{step}, \code{time} (the time of the \code{ts} forecast, counted
+from the last observation if the series has gaps), \code{mean},
+\code{lower} and \code{upper} (a grouping dimension named
 like one of these appears as \code{group_<name>}, with the prefix
 repeated while that name is taken). Records without a
 model (failed estimations) are left out; without any model, the result

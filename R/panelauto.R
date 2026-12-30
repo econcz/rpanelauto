@@ -244,10 +244,10 @@
 #' series as its first argument. Functions with different interfaces can be
 #' supplied through a user-defined wrapper.
 #'
-#' Version 1.1.0 of \pkg{rpanelauto} corresponds to version 1.1.0 of the
+#' Version 1.1.2 of \pkg{rpanelauto} corresponds to version 1.2.0 of the
 #' Python package \pkg{pypanelauto} and of the Julia package
-#' \pkg{PanelAuto.jl}, and to the Stata commands \code{xtarimau} 1.2.0 and
-#' \code{xtetsu} 1.0.0.
+#' \pkg{PanelAuto.jl}, and to the Stata commands \code{xtarimau} 1.2.2 and
+#' \code{xtetsu} 1.0.4; these follow version 9.1.0 of \pkg{forecast}.
 #'
 #' @seealso
 #' \code{\link{summary.panelauto}},
@@ -596,6 +596,12 @@ panelauto <- function(..., data, vars, dimensions, estimate=NULL, frequency=1,
       warning(text, call. = FALSE)
     }
     start                         <- if (reverse) 1 else timing$start
+    # periods missing in a series treated as equally spaced: the forecasts
+    # follow its last observation
+    skipped                       <- if (irregular && gaps != "fill"          &&
+                                         !reverse)
+      (timing$index[length(rows)] - timing$index[1L] - length(rows) + 1)      /
+      frequency else 0
     if (reverse)                  {
       rows                        <- rev(rows)
       if (!is.null(positions))
@@ -685,8 +691,9 @@ panelauto <- function(..., data, vars, dimensions, estimate=NULL, frequency=1,
         result_model              <- result$model
       }
       records[[length(records) + 1L]] <- list(
-        name=label, record=list(variable=variable, group=group_values,
-                                model=result_model, error=NULL))
+        name=label, record=c(list(variable=variable, group=group_values,
+                                  model=result_model, error=NULL),
+                             if (skipped != 0) list(skipped=skipped)))
       # preserve additions for the next model in the same group
       group_data                  <- model_data
     }
@@ -1260,8 +1267,9 @@ panelauto_heterogeneity <- function(x) {
 #'   the prediction interval.
 #'
 #' @return A data frame with columns \code{variable}, the grouping dimensions,
-#'   \code{step}, \code{time} (the time of the \code{ts} forecast),
-#'   \code{mean}, \code{lower} and \code{upper} (a grouping dimension named
+#'   \code{step}, \code{time} (the time of the \code{ts} forecast, counted
+#'   from the last observation if the series has gaps), \code{mean},
+#'   \code{lower} and \code{upper} (a grouping dimension named
 #'   like one of these appears as \code{group_<name>}, with the prefix
 #'   repeated while that name is taken). Records without a
 #'   model (failed estimations) are left out; without any model, the result
@@ -1325,6 +1333,8 @@ panelauto_forecast <- function(x, h=1, level=95) {
       time                        <- if (stats::is.ts(point))
         as.numeric(stats::time(point)) else rep(NA_real_, h)
     }
+    # after the last observation, also in a series with gaps (see panelauto())
+    if (!is.null(record$skipped)) time <- time + record$skipped
     if (info$reverse) time        <- rep(NA_real_, h)
     out[[length(out) + 1L]]       <- forecast_rows(record$variable,
                                                    record$group, info,

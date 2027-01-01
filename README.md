@@ -35,6 +35,14 @@ install.packages("rpanelauto")
 # remotes::install_github("econcz/rpanelauto")
 ```
 
+or, from the conda channel `ilyabolotov`,
+
+```bash
+conda install -c ilyabolotov -c conda-forge r-rpanelauto
+```
+
+The version on CRAN can be older than the one on GitHub and conda.
+
 The package requires R ≥ 4.3. The default estimator needs [forecast](https://cran.r-project.org/package=forecast); parallel estimation needs [future.apply](https://cran.r-project.org/package=future.apply); 64-bit integer times need [bit64](https://cran.r-project.org/package=bit64). All are suggested, not required.
 
 ## How rpanelauto Works
